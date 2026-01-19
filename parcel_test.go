@@ -2,13 +2,13 @@ package main
 
 import (
 	"database/sql"
+	"math/rand"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"math/rand"
-
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/assert"
+	_ "modernc.org/sqlite"
 )
 
 var (
@@ -28,8 +28,9 @@ func getTestParcel() Parcel {
 func openTestDB(t *testing.T) *sql.DB {
 	dbPath := filepath.Join(t.TempDir(), "tracker.db")
 	db, err := sql.Open("sqlite", dbPath)
-	require.NoError(t, err)
-	_ = NewParcelStore(db)
+	assert.NoError(t, err)
+	// инициализируем схему
+	assert.NoError(t, InitDB(db))
 	return db
 }
 
@@ -40,23 +41,27 @@ func TestAddGetDelete(t *testing.T) {
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 
+	// add
 	id, err := store.Add(parcel)
-	require.NoError(t, err)
-	require.True(t, id > 0)
+	assert.NoError(t, err)
+	assert.True(t, id > 0)
 
+	// get
 	got, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, parcel.Client, got.Client)
-	require.Equal(t, parcel.Status, got.Status)
-	require.Equal(t, parcel.Address, got.Address)
-	require.Equal(t, parcel.CreatedAt, got.CreatedAt)
-	require.Equal(t, id, got.Number)
+	assert.NoError(t, err)
+	assert.Equal(t, parcel.Client, got.Client)
+	assert.Equal(t, parcel.Status, got.Status)
+	assert.Equal(t, parcel.Address, got.Address)
+	assert.Equal(t, parcel.CreatedAt, got.CreatedAt)
+	assert.Equal(t, id, got.Number)
 
+	// delete
 	err = store.Delete(id)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
+	// проверяем, что получить нельзя
 	_, err = store.Get(id)
-	require.Error(t, err)
+	assert.Error(t, err)
 }
 
 func TestSetAddress(t *testing.T) {
@@ -66,16 +71,19 @@ func TestSetAddress(t *testing.T) {
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 
+	// add
 	id, err := store.Add(parcel)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
+	// set address
 	newAddress := "new test address"
 	err = store.SetAddress(id, newAddress)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
+	// check
 	got, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, newAddress, got.Address)
+	assert.NoError(t, err)
+	assert.Equal(t, newAddress, got.Address)
 }
 
 func TestSetStatus(t *testing.T) {
@@ -85,15 +93,18 @@ func TestSetStatus(t *testing.T) {
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 
+	// add
 	id, err := store.Add(parcel)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
+	// set status
 	err = store.SetStatus(id, ParcelStatusSent)
-	require.NoError(t, err)
+	assert.NoError(t, err)
 
+	// check
 	got, err := store.Get(id)
-	require.NoError(t, err)
-	require.Equal(t, ParcelStatusSent, got.Status)
+	assert.NoError(t, err)
+	assert.Equal(t, ParcelStatusSent, got.Status)
 }
 
 func TestGetByClient(t *testing.T) {
@@ -116,25 +127,20 @@ func TestGetByClient(t *testing.T) {
 
 	for i := 0; i < len(parcels); i++ {
 		id, err := store.Add(parcels[i])
-		require.NoError(t, err)
-		require.True(t, id > 0)
+		assert.NoError(t, err)
+		assert.True(t, id > 0)
 
 		parcels[i].Number = id
-
-		// сохраняем добавленную посылку в структуру map
 		parcelMap[id] = parcels[i]
 	}
 
 	storedParcels, err := store.GetByClient(client)
-	require.NoError(t, err)
-	require.Equal(t, len(parcels), len(storedParcels))
+	assert.NoError(t, err)
+	assert.Len(t, storedParcels, len(parcels))
 
 	for _, parcel := range storedParcels {
 		added, ok := parcelMap[parcel.Number]
-		require.True(t, ok, "parcel not found in map")
-		require.Equal(t, added.Client, parcel.Client)
-		require.Equal(t, added.Address, parcel.Address)
-		require.Equal(t, added.Status, parcel.Status)
-		require.Equal(t, added.CreatedAt, parcel.CreatedAt)
+		assert.True(t, ok, "parcel not found in map")
+		assert.Equal(t, added, parcel)
 	}
 }

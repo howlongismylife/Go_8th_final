@@ -97,8 +97,6 @@ func (s ParcelService) Delete(number int) error {
 }
 
 func main() {
-	// настройте подключение к БД
-
 	db, err := sql.Open("sqlite", "tracker.db")
 	if err != nil {
 		fmt.Println("error open db:", err)
@@ -106,7 +104,11 @@ func main() {
 	}
 	defer db.Close()
 
-	db.SetMaxOpenConns(1)
+	// инициализация схемы БД отдельно от конструктора store
+	if err := InitDB(db); err != nil {
+		fmt.Println("error init db:", err)
+		return
+	}
 
 	store := NewParcelStore(db)
 	service := NewParcelService(store)

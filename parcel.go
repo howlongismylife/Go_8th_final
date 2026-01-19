@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 )
 
 type ParcelStore struct {
@@ -11,8 +10,10 @@ type ParcelStore struct {
 }
 
 func NewParcelStore(db *sql.DB) ParcelStore {
-	s := ParcelStore{db: db}
+	return ParcelStore{db: db}
+}
 
+func InitDB(db *sql.DB) error {
 	create := `
 	CREATE TABLE IF NOT EXISTS parcel (
 		number INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,11 +23,8 @@ func NewParcelStore(db *sql.DB) ParcelStore {
 		created_at TEXT
 	);
 	`
-	if _, err := s.db.Exec(create); err != nil {
-		fmt.Printf("warning: can't create table parcel: %v\n", err)
-	}
-
-	return s
+	_, err := db.Exec(create)
+	return err
 }
 
 func (s ParcelStore) Add(p Parcel) (int, error) {
@@ -40,11 +38,7 @@ func (s ParcelStore) Add(p Parcel) (int, error) {
 
 	id64, err := res.LastInsertId()
 	if err != nil {
-		var id int
-		if err2 := s.db.QueryRow("SELECT last_insert_rowid()").Scan(&id); err2 != nil {
-			return 0, err
-		}
-		return id, nil
+		return 0, err
 	}
 
 	return int(id64), nil
